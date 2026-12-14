@@ -1262,7 +1262,7 @@ const sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 /* loft: a smooth skinned tube through rings [y, half width, half depth, z offset, colour, roughness, folds, fold depth] */
 function loft(rings,seg,e,wf,x0=0,z0=0){seg=Math.max(6,Math.round(seg*(QS>.6?1:.5)));const nr=rings.length,cols=seg+1,P=[],C=[],SI=[],SW=[],I=[],pe=2/e,se=v=>Math.sign(v)*Math.pow(Math.abs(v),pe);
  for(const rg of rings){const[y,a,b,zo=0,col,ro=.8,fn=0,fa=0]=rg;_lc.set(col);const w=wf?wf(y):[0,0,0];
-  for(let i=0;i<=seg;i++){const t=i/seg*TAU,f=1+(fn?fa*Math.sin(t*fn):0);P.push(x0+se(Math.sin(t))*a*f,y,z0+zo+se(Math.cos(t))*b*f);C.push(_lc.r,_lc.g,_lc.b,ro);SI.push(w[0],w[1],0,0);SW.push(1-w[2],w[2],0,0)}}
+  for(let i=0;i<=seg;i++){const t=i/seg*TAU+PI,f=1+(fn?fa*Math.sin(t*fn):0);P.push(x0+se(Math.sin(t))*a*f,y,z0+zo+se(Math.cos(t))*b*f);C.push(_lc.r,_lc.g,_lc.b,ro);SI.push(w[0],w[1],0,0);SW.push(1-w[2],w[2],0,0)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
  const build=flip=>{I.length=0;for(let r=0;r<nr-1;r++)for(let i=0;i<seg;i++){const a=r*cols+i,b=a+cols;if(flip)I.push(a,b,a+1,b,b+1,a+1);else I.push(a,a+1,b,b,a+1,b+1)}g.setIndex(I);g.computeVertexNormals()};
  build(false);let N=g.attributes.normal;{const r=Math.floor(nr/2),i=Math.floor(seg/4),v=r*cols+i;const px=P[v*3]-x0,pz=P[v*3+2]-z0-(rings[r][3]||0);if(N.getX(v)*px+N.getZ(v)*pz<0){build(true);N=g.attributes.normal}}
@@ -1283,20 +1283,28 @@ function outfit(R){const L=R.L,fem=L.g==='girl'||!!L.skirt||L.role==='nun'||!!L.
  else if(L.skirt){o.skirt=L.skirt;o.hem=L.hem||-.62;o.legC=L.legs||L.skin;o.hip=L.skirt;o.top=L.top||L.skirt;o.sleeve=L.sleeve||o.top}
  return o}
 /* the head is its own mesh on the head bone: skull, face, hair */
+/* one smooth head: an egg with a narrower jaw and a forward chin */
+const HSH={};
+function headShape(fem,hi){const k=(fem?1:0)+(hi?2:0);if(HSH[k])return HSH[k].clone();
+ const g=new THREE.SphereGeometry(.106,hi?28:14,hi?22:11),p=g.attributes.position,v=new V3();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);let x=v.x*.88,y=v.y*1.05,z=v.z*.98;const t=clamp(-y/.111,0,1),f=clamp(z/.104,0,1);
+  x*=1-(fem?.3:.24)*Math.pow(t,1.4);y*=1+.12*t;z+=f*.03*Math.pow(t,1.2);z*=1-.12*Math.pow(t,2)*(1-f);
+  p.setXYZ(i,x,y+.176,z-.004)}
+ g.computeVertexNormals();HSH[k]=g;return g.clone()}
 function headParts(H,L,o){const sk=L.skin,fem=o.fem,h=L.hair,hs=L.hs||'short',skS=shade(sk,.93),lip=mixC(sk,fem?'#b0464f':'#9a5a52',fem?.45:.3),hi=QS>.6;
  const cap=(r,sy,col,ro,tilt)=>sS(r*.97,0,.18,-.01,.95,sy,1.03,col,ro,0,TAU,0,PI*.54,tilt-.25);
  /* neck, skull, jaw, chin, cheeks */
- H.push(cS(.045,.07,0,.065,-.004,sk,.64),sS(.106,0,.176,-.004,.88,1.05,.98,sk,.64),sS(.07,0,.126,.03,fem?.86:.93,.8,.94,sk,.64),sS(.028,0,.098,.072,fem?1.05:1.25,.85,.9,sk,.64));
+ H.push(cS(.045,.07,0,.065,-.004,sk,.64),cgeo(headShape(fem,hi),sk,.64));
  /* nose */
- H.push(sS(.013,0,.162,.097,.7,1.5,.75,sk,.64),sS(.0125,0,.148,.102,1.05,.8,.8,sk,.64));
+ H.push(sS(.013,0,.162,.099,.7,1.5,.75,sk,.64),sS(.0125,0,.149,.104,1.05,.8,.8,sk,.64));
  /* eyes, brows, lashes, ears */
- for(const s of[-1,1]){H.push(sS(.0165,s*.035,.181,.085,1.12,.82,.55,'#f4f1ec',.3),sS(.0095,s*.035,.181,.0925,1,1,.45,L.eye||'#3a2416',.12));
-  if(hi)H.push(sS(.0028,s*.035-.004,.185,.0975,1,1,.5,'#ffffff',.05));
-  const bc=hs==='bald'?'#b7b0a6':h;H.push(cgeo(tf(bxg(-.02,-.0028,-.005,.02,.0028,.005),s*.036,.205,.094,0,0,s*(fem?-.12:-.06)),bc,.8));
-  if(fem)H.push(cgeo(tf(bxg(-.019,-.0022,-.004,.019,.0022,.004),s*.037,.1915,.097,0,-.25,s*-.18),'#1b1412',.6));
+ for(const s of[-1,1]){H.push(sS(.0165,s*.035,.183,.0935,1.12,.9,.55,'#f4f1ec',.3),sS(.0095,s*.035,.183,.1005,1,1,.45,L.eye||'#3a2416',.12));
+  if(hi)H.push(sS(.0028,s*.035-.004,.187,.1055,1,1,.5,'#ffffff',.05));
+  const bc=hs==='bald'?'#b7b0a6':h;H.push(cgeo(tf(bxg(-.02,-.0028,-.005,.02,.0028,.005),s*.036,.209,.096,0,0,s*(fem?.06:.02)),bc,.8));
+  if(fem)H.push(cgeo(tf(bxg(-.019,-.0022,-.004,.019,.0022,.004),s*.036,.1975,.1035,0,-.35,s*-.1),'#1b1412',.6));
   H.push(sS(.026,s*.099,.172,-.006,.42,1,.72,sk,.64))}
  /* mouth */
- H.push(sS(.021,0,.126,.086,1,.27,.42,lip,.45),sS(.018,0,.118,.084,1,.32,.42,shade(lip,1.06),.45));
+ H.push(sS(.02,0,.127,.093,1,.26,.4,lip,.45),sS(.017,0,.119,.092,1,.3,.4,shade(lip,1.06),.45));
  /* hair */
  if(o.veil){H.push(sS(.119,0,.18,0,1,1.06,1.06,WHITE,.85,0,TAU,0,PI*.5,-.32),lS([[.118,.27],[.127,.2],[.145,.1],[.18,-.06],[.205,-.24],[.19,-.25]],L.top,.85,.95,0,16,PI*.22,PI*1.56));return}
  if(L.wrap){H.push(sS(.124,0,.19,-.02,1,1.12,1.12,L.wrap,.85,0,TAU,0,PI*.56,-.38),sS(.05,0,.31,-.04,1.3,.8,1,L.wrap,.85));return}
@@ -1361,12 +1369,14 @@ function dress(R){const L=R.L,o=outfit(R),fem=o.fem,P={},SG=[];for(const k of PA
  /* head */
  const H=[];headParts(H,L,o);
  if(R.m.head){R.m.head.geometry.dispose();R.head.remove(R.m.head)}
- const hm=new THREE.Mesh(mergeC(H),PM);hm.castShadow=true;hm.receiveShadow=true;R.head.add(hm);R.m.head=hm;H.forEach(g=>g.dispose());
+ const hm=new THREE.Mesh(mergeC(H),PM);hm.castShadow=false;hm.receiveShadow=true;R.head.add(hm);R.m.head=hm;
+ if(!R.hshadow){const p=new THREE.Mesh(HSG,HSM);p.position.set(0,.18,-.005);p.scale.set(.95,1.1,1);p.castShadow=true;R.head.add(p);R.hshadow=p}H.forEach(g=>g.dispose());
  /* body: every other part rides its bone; merged into one skinned mesh */
  const gs=[...SG];for(const k of PARTS){if(k==='head')continue;for(const g of P[k]){g.applyMatrix4(R.rest[k]);addSkin(g,BI[k]);gs.push(g)}}
  const geo=mergeS(gs);gs.forEach(g=>g.dispose());geo.boundingSphere.radius=Math.max(geo.boundingSphere.radius,1.1);
  if(R.body){R.body.geometry.dispose();R.body.geometry=geo}else{const b=new THREE.SkinnedMesh(geo,PM);b.castShadow=true;b.receiveShadow=true;R.root.add(b);b.bind(R.skel,new THREE.Matrix4());R.body=b}
  R.m.body=R.body;R.robed=!!(o.skirt&&o.hem<-.7);R.key=R.vest}
+const HSG=new THREE.SphereGeometry(.115,10,8),HSM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
 function rig(L){const R={L,root:new THREE.Group(),m:{},rest:{},st:{ph:rnd()*6,a:0,k:0,g:0,s:0,b:0,w:{L:0,R:0},ap:{L:[0,0,0,0],R:[0,0,0,0]},hy:0},s:L.s||(L.kid?.74:L.teen?.88:1),vest:L.vest||''};
  const bone=(n,p,x,y,z)=>{const b=new THREE.Group();b.position.set(x,y,z);(p||R.root).add(b);R[n]=b;return b};
  bone('pelvis',null,0,.93,0);bone('spine',R.pelvis,0,.08,0);bone('chest',R.spine,0,.25,0);bone('head',R.chest,0,.2,0);
